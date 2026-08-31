@@ -1,8 +1,9 @@
 # Odin OS
 
 A small x86_64 hobby operating system written in Odin with a thin assembly boot
-path. It boots via GRUB (Multiboot2) into long mode and draws a graphical
-desktop on a real linear framebuffer (not legacy `0xB8000` text mode).
+path. It boots via GRUB (Multiboot2) — on both **BIOS and UEFI** firmware — into
+long mode and draws a graphical desktop on a real linear framebuffer (not legacy
+`0xB8000` text mode).
 
 Features:
 
@@ -13,6 +14,25 @@ Features:
   built-in keyboards work too)
 - PIT-driven millisecond timer, PIC-remapped IRQs, a minimal IDT
 - ACPI (with QEMU fallback) shutdown button
+- Boots on both BIOS and UEFI firmware from a single GRUB rescue ISO
+
+## Screenshots
+
+![Odin OS desktop](docs/desktop.png)
+
+*The desktop, console window, and taskbar — shown here booted under UEFI (OVMF);
+the "7 regions" in the console reflect the UEFI memory-map hand-off.*
+
+### It even ran DOOM
+
+An earlier version ran a windowed port of **DOOM** (the `doomgeneric` C port),
+with the WAD loaded entirely from RAM as a GRUB module — no filesystem needed.
+DOOM has since been removed from this build; these are kept only to show it
+worked:
+
+![DOOM running in a window (animated)](docs/doom.gif)
+
+![DOOM — you got the shotgun](docs/doom.png)
 
 ## Build environment
 
@@ -28,8 +48,10 @@ Required tools (Ubuntu package names):
 | NASM      | `nasm`                                        | assembles the boot code          |
 | ld        | `binutils`                                    | links the kernel                 |
 | CMake     | `cmake` (>= 3.20)                             | build orchestration              |
-| GRUB      | `grub-pc-bin grub-common xorriso`             | builds the bootable ISO          |
+| GRUB      | `grub-pc-bin grub-common xorriso`             | builds the BIOS-bootable ISO     |
+| GRUB EFI  | `grub-efi-amd64-bin mtools` (optional)        | adds UEFI boot to the same ISO   |
 | QEMU      | `qemu-system-x86`                             | runs the OS                      |
+| OVMF      | `ovmf` (optional)                             | UEFI firmware for QEMU testing   |
 | netpbm    | `netpbm` (optional)                           | `screenshot` target              |
 
 ## Building and running
@@ -53,6 +75,34 @@ make              # build the ISO
 make run          # build, then boot in QEMU (opens a window)
 make screenshot   # boot headless and write build/shot.png (needs netpbm)
 make usb          # write build/odin-os-usb.img (a hybrid ISO image)
+```
+
+### Booting under UEFI
+
+`grub-mkrescue` produces a **hybrid ISO**: if `grub-efi-amd64-bin` and `mtools`
+are installed, the same `build/os.iso` boots under both BIOS and UEFI — no code
+or config changes. If you install those packages *after* a build, force the ISO
+to regenerate (a plain rebuild won't, since nothing it depends on changed):
+
+```bash
+rm build/os.iso && cmake --build build
+```
+
+The `run` / `make run` targets boot via BIOS. To boot the same ISO under UEFI,
+run QEMU with OVMF firmware (the path varies by distro):
+
+```bash
+qemu-system-x86_64 -bios /usr/share/ovmf/OVMF.fd -cdrom build/os.iso -m 256
+```
+
+Or with the split code/vars firmware (writable NVRAM copy):
+
+```bash
+cp /usr/share/OVMF/OVMF_VARS_4M.fd /tmp/OVMF_VARS.fd
+qemu-system-x86_64 \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+  -drive if=pflash,format=raw,file=/tmp/OVMF_VARS.fd \
+  -cdrom build/os.iso -m 256
 ```
 
 ## Using it
@@ -98,6 +148,11 @@ assembly files to `ASM_SOURCES` in `CMakeLists.txt`.
   `grub-efi-amd64-bin` and rebuild, or enable Legacy/CSM boot in firmware and
   disable Secure Boot. External USB keyboards need a USB stack (not implemented);
   built-in keyboards usually work through the PS/2 (i8042) controller.
+- **UEFI boot drops to the UEFI shell / won't start** — the ISO is BIOS-only.
+  Install `grub-efi-amd64-bin mtools`, then rebuild the ISO
+  (`rm build/os.iso && cmake --build build`) so `grub-mkrescue` embeds the EFI
+  boot image. Also check the OVMF path exists (`/usr/share/ovmf/OVMF.fd` or the
+  split `/usr/share/OVMF/OVMF_CODE_4M.fd`).
 
 ## License
 
