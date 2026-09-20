@@ -65,7 +65,7 @@ string(REPLACE ";" " " ALL_OBJECTS_STR "${ALL_LINK_OBJECTS}")
 
 add_custom_command(
   OUTPUT  ${KERNEL_BIN}
-  COMMAND sh -c "${LD_EXECUTABLE} ${LDFLAGS} -T '${TARGETS}/linker.ld' -o '${KERNEL_BIN}' ${ALL_OBJECTS_STR} '${BUILD}'/kernel-*.o"
+  COMMAND sh -c "${LD_EXECUTABLE} ${LDFLAGS} -T '${TARGETS}/linker.ld' -o '${KERNEL_BIN}' ${ALL_OBJECTS_STR} '${BUILD}'/kernel*.o"
   DEPENDS ${ALL_LINK_OBJECTS} ${BUILD}/odin.stamp ${TARGETS}/linker.ld
   COMMENT "LD    kernel.bin"
   VERBATIM)
